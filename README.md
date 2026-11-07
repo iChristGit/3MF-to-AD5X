@@ -17,20 +17,21 @@
 ![Printer](https://img.shields.io/badge/printer-Flashforge%20AD5X-ff6a00?style=flat-square)
 ![Slicer](https://img.shields.io/badge/OrcaSlicer-2.4.2-2ea44f?style=flat-square)
 ![Platform](https://img.shields.io/badge/tested%20on-Windows%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-install.sh-FCC624?style=flat-square&logo=linux&logoColor=black)
 ![Python](https://img.shields.io/badge/python-3.8+-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Deps](https://img.shields.io/badge/core%20deps-none-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
 <br>
 
-[**Download**](#-download) · [**Quick start**](#-quick-start) · [**Sources**](#-supported-sources) · [**Features**](#-features) · [**Build**](#-build-from-source) · [**Command line**](#-command-line) · [**How it works**](#-how-it-works) · [**Contribute**](#-contributing)
+[**Download**](#-download) · [**Linux**](#-linux) · [**Quick start**](#-quick-start) · [**Sources**](#-supported-sources) · [**Features**](#-features) · [**Build**](#-build-from-source) · [**Command line**](#-command-line) · [**How it works**](#-how-it-works) · [**Contribute**](#-contributing)
 
 </div>
 
 <br>
 
 > [!IMPORTANT]
-> **Conversion is tested on the Flashforge AD5X + Windows 11.** A macOS app now builds from source ([see below](#-build-from-source)) and is self-tested on both Apple Silicon and Intel, but the converted *results* have only been checked in OrcaSlicer on Windows. Linux and other Flashforge machines are untested and **contributors are very welcome**. If you find a bug, or a value that doesn't match the author's original settings or what the AD5X really does, please [open an issue](https://github.com/iChristGit/3MF-to-AD5X/issues) or send a PR.
+> **Conversion is tested on the Flashforge AD5X + Windows 11.** A macOS app now builds from source ([see below](#-build-from-source)) and is self-tested on both Apple Silicon and Intel, but the converted *results* have only been checked in OrcaSlicer on Windows. A Linux installer is included ([see below](#-linux)); it is self-tested headless on Ubuntu 24.04 (install, GUI start-up, CLI conversion of a synthetic project), but converted results haven't been checked in OrcaSlicer on Linux. Other Flashforge machines are untested and **contributors are very welcome**. If you find a bug, or a value that doesn't match the author's original settings or what the AD5X really does, please [open an issue](https://github.com/iChristGit/3MF-to-AD5X/issues) or send a PR.
 
 ---
 
@@ -60,6 +61,54 @@ Single file · no install · no Python needed · just double-click
 </div>
 
 Prefer to build it yourself? Jump to [Build from source](#-build-from-source).
+
+---
+
+## 🐧 Linux
+
+No exe needed. One script installs it for your user (no root), adds an entry to your application menu and puts two commands on your `PATH`:
+
+```bash
+git clone https://github.com/iChristGit/3MF-to-AD5X.git
+cd 3MF-to-AD5X
+./install.sh
+```
+
+Then start **3MF To AD5X** from your app menu, or run:
+
+```bash
+3mf-to-ad5x-gui                    # the GUI (optionally: 3mf-to-ad5x-gui a.3mf folder/)
+3mf-to-ad5x model.3mf              # command line -> model_AD5X.3mf
+```
+
+**Requirements:** Python 3.8+ and Tk for the GUI (the command line tool needs nothing but Python). If `tkinter` is missing the installer tells you the exact command for your distro:
+
+| Distro | Install Tk |
+|---|---|
+| Debian / Ubuntu / Mint | `sudo apt install python3-tk python3-venv` |
+| Fedora / RHEL | `sudo dnf install python3-tkinter` |
+| Arch / Manjaro | `sudo pacman -S tk` |
+| openSUSE | `sudo zypper install python3-tk` |
+
+<details>
+<summary><b>Installer options, running without installing, uninstalling</b></summary>
+
+<br>
+
+| Command | What it does |
+|---|---|
+| `./install.sh` | Install to `~/.local` (or `/usr/local` when run with `sudo`) |
+| `./install.sh --prefix /opt/ad5x` | Install somewhere else |
+| `./install.sh --no-extras` | Skip Pillow + tkinterdnd2 (no thumbnails / drag & drop) |
+| `./install.sh --no-desktop` | Skip the menu entry and icons |
+| `./install.sh --uninstall` | Remove everything it installed (`--purge` also deletes saved settings) |
+| `./run_gui.sh` | Run the GUI straight from the cloned folder, installing nothing |
+
+The optional extras go into a private virtualenv inside the install folder, so nothing is changed system-wide and modern distros' "externally-managed-environment" pip error never comes up. Re-run `./install.sh` any time to update after a `git pull`.
+
+If `~/.local/bin` isn't on your `PATH`, the installer prints the line to add to `~/.bashrc`. Settings live in `~/.config/3MF To AD5X/`. Dark mode follows your GNOME / KDE theme on first launch.
+
+</details>
 
 ---
 
@@ -355,12 +404,15 @@ Built and tested for the **AD5X** only. Other Flashforge printers should work as
 |---|---|
 | Result looks wrong when dragged into Orca | Use **File → Open Project** instead |
 | "Replace original" fails | Close the file in OrcaSlicer first |
-| No drag & drop | `pip install tkinterdnd2` and rebuild |
+| No drag & drop | `pip install tkinterdnd2` and rebuild. On Linux just re-run `./install.sh` (needs internet once) |
 | Blurry / no thumbnails | `pip install pillow` and rebuild |
 | Build says Python not found | Reinstall Python with *Add to PATH* ticked |
 | Build says Python is not universal2 | Use the [python.org universal2 installer](https://www.python.org/downloads/macos/), or build with `./build_mac.sh --native` for this Mac only |
 | Build refuses Tcl/Tk 8.5 ("blank window") | Homebrew: `brew install python-tk@3.11`, then `PYTHON=/opt/homebrew/bin/python3.11 ./build_mac.sh --native`. Or install a [python.org](https://www.python.org/downloads/macos/) build |
 | macOS app opens to a blank / grey window | It was built with Apple's deprecated Tk 8.5. Rebuild with a Tk 8.6+ Python (see above) |
+| Linux: `ModuleNotFoundError: tkinter` / GUI won't start | Install Tk for your distro (see [Linux](#-linux)); the CLI still works without it |
+| Linux: `3mf-to-ad5x: command not found` | Add `~/.local/bin` to your `PATH` (the installer prints the exact line) |
+| Linux: generic icon / window not grouped in the dock | Log out and back in once so the desktop re-reads the new menu entry |
 | Windows SmartScreen warns about the exe | It's an unsigned PyInstaller build. Build it yourself from source if you prefer |
 | macOS says the app is damaged or can't be opened | Unsigned build — right-click → Open, or see [Gatekeeper](#-build-from-source) |
 
@@ -416,7 +468,10 @@ This is a community project and it needs more eyes and more test files. Contribu
 ├── ad5x_template.json     # AD5X 0.4 nozzle machine template
 ├── build_exe.bat          # builds 3MF-To-AD5X.exe with PyInstaller
 ├── build_mac.sh           # builds 3MF-To-AD5X.app (universal2, or --native)
-├── run_gui.bat            # runs the GUI without building
+├── install.sh             # Linux installer / uninstaller (menu entry, commands, icons)
+├── packaging/             # Linux .desktop entry + icons used by install.sh
+├── run_gui.bat            # runs the GUI without building (Windows)
+├── run_gui.sh             # runs the GUI without installing (Linux)
 ├── LICENSE
 └── README.md
 ```

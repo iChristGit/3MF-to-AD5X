@@ -27,7 +27,7 @@ import argparse, collections, copy, json, math, os, re, sys, zipfile
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape as xml_escape
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))
 DEFAULT_TEMPLATE = os.path.join(HERE, "ad5x_template.json")
 SETTINGS = "Metadata/project_settings.config"
 

@@ -1,0 +1,3 @@
+# keep shell scripts / desktop entry LF even when checked out on Windows
+*.sh text eol=lf
+*.desktop text eol=lf

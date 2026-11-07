@@ -34,6 +34,7 @@ HOME = os.path.expanduser("~")
 DOWNLOADS = os.path.join(HOME, "Downloads")
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
+WM_CLASS = "3mf-to-ad5x"             # X11/Wayland window class (Linux only)
 
 if IS_WIN:                      # crisp text on high-DPI screens (must happen before the first Tk window)
     try:
@@ -186,6 +187,25 @@ def system_is_dark():
         if IS_MAC:
             r = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True)
             return "Dark" in r.stdout
+        # Linux / BSD: GNOME & friends (color-scheme, then GTK theme name), then KDE Plasma
+        def _out(*cmd):
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=2).stdout.strip().lower()
+        try:
+            scheme = _out("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+            if "prefer-dark" in scheme:
+                return True
+            if "prefer-light" in scheme:
+                return False
+            if "dark" in _out("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"):
+                return True
+        except Exception:
+            pass
+        for kcfg in ("kreadconfig6", "kreadconfig5"):
+            try:
+                if "dark" in _out(kcfg, "--group", "General", "--key", "ColorScheme"):
+                    return True
+            except Exception:
+                continue
     except Exception:
         pass
     return False
@@ -199,7 +219,7 @@ def mix(c1, c2, t):
 
 def asset_path(name):
     """Find a bundled data file: next to the script, inside the PyInstaller bundle, or next to the executable."""
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = os.path.dirname(os.path.realpath(__file__))
     for d in (here, getattr(sys, "_MEIPASS", None), os.path.dirname(os.path.abspath(sys.executable)), os.getcwd()):
         if d:
             p = os.path.join(d, name)
@@ -412,7 +432,9 @@ class Pill(tk.Canvas):
 # ------------------------------------------------------------------------------------------ app
 class App(_Base):
     def __init__(self):
-        super().__init__()
+        # On Linux the window manager groups windows and picks the launcher icon from WM_CLASS; Tk would
+        # otherwise report a generic "Tk". Must match StartupWMClass in packaging/3mf-to-ad5x.desktop.
+        super().__init__(**({} if (IS_WIN or IS_MAC) else {"baseName": WM_CLASS, "className": WM_CLASS}))
         self.cfg = load_settings()
         have = set(tkfont.families(self))
         self.font = next((f for f in ("Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Inter",
@@ -1356,9 +1378,11 @@ class App(_Base):
             tpl = core.find_default_template()      # stale / missing path -> fall back to the bundled one
             self.v_tpl.set(tpl)
         if not os.path.isfile(tpl):
-            build = "build_exe.bat" if IS_WIN else ("build_mac.sh" if IS_MAC else "PyInstaller")
-            messagebox.showerror(APP, "ad5x_template.json is missing.\nRebuild with " + build +
-                                 " (keep ad5x_template.json in the same folder), or pick a template under Advanced.")
+            if IS_WIN or IS_MAC:
+                fix = "Rebuild with " + ("build_exe.bat" if IS_WIN else "build_mac.sh") + " (keep ad5x_template.json in the same folder)"
+            else:
+                fix = "Re-run ./install.sh (ad5x_template.json must sit next to bambu2ad5x_gui.py)"
+            messagebox.showerror(APP, "ad5x_template.json is missing.\n" + fix + ", or pick a template under Advanced.")
             return
         outs = {p: self.out_path(p) for p in jobs}
         for o in set(outs.values()):
@@ -1487,4 +1511,9 @@ def _selftest():
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(_selftest())
-    App().mainloop()
+    app = App()
+    # `3mf-to-ad5x-gui a.3mf b.3mf folder/`  (also what a file manager's "Open With" passes)
+    argv_paths = [os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("-") and os.path.exists(a)]
+    if argv_paths:
+        app.after(300, lambda: app._ingest(argv_paths))
+    app.mainloop()

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=3MF To AD5X
+GenericName=3MF Converter
+Comment=Turn any 3MF into an AD5X-ready OrcaSlicer project
+Exec=@BIN@/3mf-to-ad5x-gui %F
+Icon=3mf-to-ad5x
+Terminal=false
+Categories=Graphics;3DGraphics;
+MimeType=model/3mf;application/vnd.ms-package.3dmanufacturing-3dmodel+xml;
+Keywords=3mf;orcaslicer;flashforge;ad5x;bambu;3d printing;
+StartupWMClass=3mf-to-ad5x
