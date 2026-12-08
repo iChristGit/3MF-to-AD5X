@@ -23,7 +23,7 @@ How it works (verified against OrcaSlicer's PresetBundle / Preset source):
   * Geometry, painted colours/supports/seams are never touched (bit-for-bit).
 Only the Python standard library is needed.
 """
-import argparse, collections, copy, json, math, os, re, sys, zipfile
+import argparse, collections, copy, glob, json, math, os, re, sys, zipfile
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape as xml_escape
 
@@ -1789,6 +1789,21 @@ def write_report(path, src, dst, rep):
             f.write(f"\nAuthor's own customisations ({len(rep['author'])})\n" + "".join(f"  {x}\n" for x in rep["author"]))
 
 
+def _expand_inputs(ap, values):
+    found, seen = [], set()
+    for value in values:
+        matches = sorted(p for p in glob.glob(value, recursive=True) if os.path.isfile(p)) \
+            if glob.has_magic(value) else [value]
+        if glob.has_magic(value) and not matches:
+            ap.error(f"no files matched: {value}")
+        for path in matches:
+            key = os.path.normcase(os.path.realpath(path))
+            if key not in seen:
+                seen.add(key)
+                found.append(path)
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="+", help=".3mf project(s): MakerWorld/Bambu/Orca profile, or Printables 'Download' (PrusaSlicer)")
@@ -1806,26 +1821,45 @@ def main():
     _unused = dict(help="also carry the author's speeds/accelerations/jerk (capped to AD5X limits). "
                          "Default drops them: they are Bambu-kinematics tuning, not author intent.")
     a = ap.parse_args()
-    if a.output and len(a.inputs) > 1:
+    inputs = _expand_inputs(ap, a.inputs)
+    if a.output and len(inputs) > 1:
         ap.error("-o only works with a single input")
     if a.output and a.overwrite:
         ap.error("-o and --overwrite cannot be combined")
-    for src in a.inputs:
+    converted = skipped = failed = 0
+    for src in inputs:
         dst = src if a.overwrite else (a.output or re.sub(r"\.3mf$", "", src, flags=re.I) + "_AD5X.3mf")
-        rep, _ = convert(src, dst, a.template, a.keep_speeds, not a.keep_unused_filaments)
-        if a.report:
-            write_report(dst + ".report.txt", src, dst, rep)
-        print(f"{src} -> {dst}  {summary(rep)}")
-        for w in dict.fromkeys(rep["warn"]):
-            print("  WARNING:", w)
-        for w in dict.fromkeys(rep["notes"]):
-            print("  note:", w)
-        for w in rep["author"]:
-            print("  author change:", w)
-        if a.report:
-            print(f"  report: {dst}.report.txt")
-        print("  -> open in OrcaSlicer via File > Open Project (don't drag it in)")
+        try:
+            if not os.path.isfile(src):
+                raise SystemExit(f"{src}: file not found")
+            if detect_kind(src) == "ad5x":
+                print(f"SKIPPED: {src}  already an AD5X project")
+                skipped += 1
+                continue
+            if not a.overwrite and os.path.exists(dst):
+                print(f"SKIPPED: {src}  output already exists: {dst}")
+                skipped += 1
+                continue
+            rep, _ = convert(src, dst, a.template, a.keep_speeds, not a.keep_unused_filaments)
+            if a.report:
+                write_report(dst + ".report.txt", src, dst, rep)
+            print(f"{src} -> {dst}  {summary(rep)}")
+            for w in dict.fromkeys(rep["warn"]):
+                print("  WARNING:", w)
+            for w in dict.fromkeys(rep["notes"]):
+                print("  note:", w)
+            for w in rep["author"]:
+                print("  author change:", w)
+            if a.report:
+                print(f"  report: {dst}.report.txt")
+            print("  -> open in OrcaSlicer via File > Open Project (don't drag it in)")
+            converted += 1
+        except (SystemExit, Exception) as ex:
+            print(f"FAILED: {src}  {str(ex) or ex.__class__.__name__}", file=sys.stderr)
+            failed += 1
+    print(f"Batch complete: {converted} converted, {skipped} skipped, {failed} failed")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

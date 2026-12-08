@@ -144,7 +144,8 @@ def save_settings(d):
         pass
 
 
-def find_3mf(folder, recursive, limit=400):
+# A future update could remove this limit and paginate the loaded list (for example 100/250/500 files per page).
+def find_3mf(folder, recursive, limit=1000):
     out = []
     depth0 = folder.rstrip(os.sep).count(os.sep)
     for root, dirs, files in os.walk(folder):
